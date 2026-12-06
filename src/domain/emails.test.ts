@@ -90,3 +90,14 @@ describe('escape de HTML', () => {
     expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;');
   });
 });
+
+describe('código de erro com nome de propriedade de objeto', () => {
+  test.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+    '%s usa o texto genérico',
+    (errorCode) => {
+      const email = renderEmail(failedWith({ errorCode }), WEB);
+
+      expect(email.text).toContain('Ocorreu um erro inesperado');
+    },
+  );
+});

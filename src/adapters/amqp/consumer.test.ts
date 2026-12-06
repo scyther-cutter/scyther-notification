@@ -6,7 +6,7 @@ import { TracerProvider } from '@opentelemetry/sdk-trace';
 import type { ConsumeMessage } from 'amqplib';
 import completedExample from '../../../contracts/examples/evt.video.completed.json';
 import failedExample from '../../../contracts/examples/evt.video.failed.json';
-import { SendFailedError } from '../../app/notify-video-outcome';
+import { InFlightError, SendFailedError } from '../../app/notify-video-outcome';
 import type { VideoEvent } from '../../domain/events';
 import { Consumer, type ConsumerChannel, type Republisher } from './consumer';
 import { ATTEMPT_HEADER } from './retry';
@@ -60,9 +60,12 @@ const counts = () => {
 
 const silentLog = { info() {}, warn() {}, error() {} };
 
-function setup(useCase: UseCase, republish?: Republisher) {
+type Extra = Partial<ConstructorParameters<typeof Consumer>[0]>;
+
+function setup(useCase: UseCase, republish?: Republisher, extra: Extra = {}) {
   const channel = new FakeChannel();
   const republished: { queue: string; attempt: number }[] = [];
+  const sleeps: number[] = [];
   const { recorded, metrics } = counts();
   const consumer = new Consumer({
     channel,
@@ -70,13 +73,15 @@ function setup(useCase: UseCase, republish?: Republisher) {
     useCase,
     metrics,
     log: silentLog,
+    sleep: async (ms) => void sleeps.push(ms),
     republish:
       republish ??
       (async (queue, _msg, attempt) => {
         republished.push({ queue, attempt });
       }),
+    ...extra,
   });
-  return { channel, consumer, republished, recorded };
+  return { channel, consumer, republished, recorded, sleeps };
 }
 
 async function deliver(channel: FakeChannel, consumer: Consumer, msg: ConsumeMessage) {
@@ -149,31 +154,102 @@ describe('Consumer', () => {
     expect(republished).toEqual([{ queue: `${QUEUE}.retry.5s`, attempt: 2 }]);
   });
 
-  test('devolve para a fila quando a republicação não é confirmada', async () => {
-    const { channel, consumer } = setup(sendFails, async () => {
-      throw new Error('nack do broker');
+  test('segura a mensagem e republica de novo quando o confirm falha', async () => {
+    let calls = 0;
+    const { channel, consumer, sleeps, recorded } = setup(sendFails, async () => {
+      calls++;
+      if (calls === 1) throw new Error('nack do broker');
     });
     await consumer.start();
+    const msg = message(failedExample);
 
-    await deliver(channel, consumer, message(failedExample));
+    await deliver(channel, consumer, msg);
 
-    expect(channel.acks).toHaveLength(0);
-    expect(channel.nacks.map((n) => n.requeue)).toEqual([true]);
+    expect(calls).toBe(2);
+    expect(sleeps).toEqual([1000]);
+    expect(channel.nacks).toHaveLength(0);
+    expect(channel.acks).toEqual([msg]);
+    expect(recorded).toEqual(['retry']);
   });
 
-  test('devolve para a fila quando o Redis falha', async () => {
-    const { channel, consumer, republished, recorded } = setup({
+  test('segura a mensagem e tenta de novo, com backoff, quando o Redis falha', async () => {
+    let calls = 0;
+    const { channel, consumer, republished, recorded, sleeps } = setup({
       execute: async () => {
-        throw new Error('redis fora do ar');
+        calls++;
+        if (calls <= 5) throw new Error('redis fora do ar');
+        return 'sent';
       },
     });
     await consumer.start();
 
     await deliver(channel, consumer, message(failedExample));
 
+    expect(sleeps).toEqual([1000, 2000, 4000, 8000, 10000]);
     expect(republished).toHaveLength(0);
-    expect(channel.nacks.map((n) => n.requeue)).toEqual([true]);
-    expect(recorded).toEqual(['requeued']);
+    expect(channel.nacks).toHaveLength(0);
+    expect(channel.acks).toHaveLength(1);
+    expect(recorded).toEqual(['sent']);
+  });
+
+  test('envio em curso (InFlightError) espera e tenta de novo', async () => {
+    let calls = 0;
+    const { channel, consumer, sleeps } = setup({
+      execute: async () => {
+        calls++;
+        if (calls === 1) throw new InFlightError('em curso');
+        return 'duplicate';
+      },
+    });
+    await consumer.start();
+
+    await deliver(channel, consumer, message(failedExample));
+
+    expect(sleeps).toEqual([1000]);
+    expect(channel.acks).toHaveLength(1);
+  });
+
+  test('devolve para a fila se o desligamento começa durante a espera', async () => {
+    let consumer: Consumer | undefined;
+    const ctx = setup(
+      {
+        execute: async () => {
+          throw new Error('redis fora do ar');
+        },
+      },
+      undefined,
+      {
+        sleep: async () => {
+          void consumer?.stop(1000);
+        },
+      },
+    );
+    consumer = ctx.consumer;
+    await consumer.start();
+
+    await deliver(ctx.channel, consumer, message(failedExample));
+
+    expect(ctx.channel.acks).toHaveLength(0);
+    expect(ctx.channel.nacks.map((n) => n.requeue)).toEqual([true]);
+    expect(ctx.recorded).toEqual(['requeued']);
+  });
+
+  test('ack que lança (canal fechado) não derruba o processo', async () => {
+    const errors: string[] = [];
+    const { channel, consumer } = setup({ execute: async () => 'sent' }, undefined, {
+      log: { ...silentLog, error: (_obj: object, msg?: string) => void errors.push(msg ?? '') },
+    });
+    channel.ack = () => {
+      throw new Error('Channel closed');
+    };
+    channel.nack = () => {
+      throw new Error('Channel closed');
+    };
+    await consumer.start();
+
+    await deliver(channel, consumer, message(failedExample));
+
+    expect(errors.length).toBeGreaterThan(0);
   });
 
   describe('trace', () => {
@@ -255,13 +331,15 @@ describe('Consumer', () => {
       release();
     });
 
-    test('mensagem nula (consumidor cancelado pelo broker) desliga o consumo', async () => {
-      const { channel, consumer } = setup(useCase);
+    test('mensagem nula (consumidor cancelado pelo broker) avisa quem compõe o serviço', async () => {
+      let cancelled = 0;
+      const { channel, consumer } = setup(useCase, undefined, { onCancel: () => void cancelled++ });
       await consumer.start();
 
       channel.onMessage?.(null);
 
       expect(consumer.isConsuming()).toBe(false);
+      expect(cancelled).toBe(1);
     });
   });
 });

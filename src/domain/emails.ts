@@ -51,7 +51,7 @@ export function renderEmail(event: VideoEvent, webBaseUrl: string): Email {
 
 function failedEmail(event: FailedEvent, link: string): Email {
   const { originalFilename, errorCode, errorMessage } = event.payload;
-  const known = errorTexts[errorCode];
+  const known = Object.hasOwn(errorTexts, errorCode) ? errorTexts[errorCode] : undefined;
   const error = known ?? unknownError;
   const nextStep = error.podeTentarDeNovo
     ? 'Você pode tentar de novo pela página do vídeo.'

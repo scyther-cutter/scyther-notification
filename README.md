@@ -25,9 +25,11 @@ worker ──▶ scyther.events ──▶ scyther-notifier.inbox ──▶ scyth
    texto genérico. Corpo inválido vai direto para a DLQ.
 2. Continua o trace do header `traceparent`, então o span do notifier aparece no mesmo trace do
    worker.
-3. Reserva o `messageId` no Redis (`SET notification:{id} 1 NX EX 7d`). Se a chave já existe, é
-   redelivery: confirma sem enviar de novo (ADR 0006).
-4. Envia o e-mail. Se der certo, faz o `ack`.
+3. Reserva o `messageId` no Redis em dois estados (ADR 0006):
+   - `SET notification:{id} pending NX EX 120`: envio em curso. Se a chave já está `pending`, outro
+     envio está acontecendo (ou um processo morreu no meio dele): espera e tenta de novo.
+   - Se a chave está `sent`, é redelivery: confirma sem enviar de novo.
+4. Envia o e-mail, marca `SET notification:{id} sent EX 7d` e faz o `ack`.
 5. Se o envio falha, libera a chave e republica o **corpo intacto** na fila de espera seguinte
    pela exchange padrão, com publisher confirm. Só depois faz o `ack` da original:
 
@@ -41,10 +43,22 @@ worker ──▶ scyther.events ──▶ scyther-notifier.inbox ──▶ scyth
    processamento do worker: um `failed` que chega com `attempt: 3` ainda tem três tentativas de
    envio.
 
-6. Se o Redis cai ou a republicação não é confirmada, a mensagem volta para a fila (`nack` com
-   requeue). Nenhum e-mail sai sem a guarda de idempotência.
+6. Se o Redis falha ou a republicação não é confirmada, o notifier **segura a mensagem** e tenta de
+   novo com backoff (1 s, 2 s, 4 s… até 10 s), sem devolvê-la para a fila. Assim não gasta o
+   `x-delivery-limit` em loop. No SIGTERM, o que está esperando volta para a fila. Nenhum e-mail
+   sai sem a guarda de idempotência.
+7. Se o Redis desiste de reconectar, se a conexão com o RabbitMQ cai ou se o broker cancela o
+   consumidor, o processo sai com código 1 e o orquestrador reinicia.
 
-Uma mensagem só é enviada duas vezes se o processo morrer entre o envio e o `ack`.
+Garantias:
+
+- Se o processo morre **durante** o envio, a reserva `pending` expira em 120 s e a redelivery
+  envia. O e-mail não se perde.
+- Se o processo morre **depois** do envio e antes de marcar `sent`, o e-mail sai duas vezes. É a
+  única duplicata possível, além de um timeout do SMTP depois de o servidor já ter aceitado a
+  mensagem.
+- Se o envio falha e o Redis cai no mesmo instante, a liberação da chave falha. A reserva
+  `pending` expira e o retry envia.
 
 ## Rodar local
 

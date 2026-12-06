@@ -38,7 +38,14 @@ type Deps = {
   useCase: { execute(event: VideoEvent): Promise<NotifyResult> };
   metrics: ConsumerMetrics;
   log: Log;
+  /** Chamado quando o broker cancela o consumidor (fila apagada, por exemplo). */
+  onCancel?: () => void;
+  sleep?: (ms: number) => Promise<void>;
 };
+
+const BACKOFF_BASE_MS = 1000;
+const BACKOFF_MAX_MS = 10_000;
+const STOPPED = Symbol('stopped');
 
 const tracer = trace.getTracer('scyther-notification');
 
@@ -90,9 +97,14 @@ export class Consumer {
     if (!msg) {
       this.consuming = false;
       this.deps.log.error({ queue: this.deps.queue }, 'consumidor cancelado pelo broker');
+      this.deps.onCancel?.();
       return;
     }
-    const job = this.handle(msg).finally(() => this.inFlight.delete(job));
+    const job = this.handle(msg)
+      .catch((error: unknown) =>
+        this.deps.log.error({ err: String(error) }, 'erro inesperado ao tratar mensagem'),
+      )
+      .finally(() => this.inFlight.delete(job));
     this.inFlight.add(job);
   }
 
@@ -129,7 +141,7 @@ export class Consumer {
         { err: error.message, messageId: msg.properties.messageId },
         'mensagem inválida, enviando para a DLQ',
       );
-      channel.nack(msg, false, false);
+      this.settle(() => channel.nack(msg, false, false), {});
       return 'invalid';
     }
 
@@ -141,40 +153,42 @@ export class Consumer {
       attempt,
     };
     const stopTimer = this.deps.metrics.sendDuration.startTimer({ type: event.type });
+    let outcome: NotifyResult | typeof STOPPED;
     try {
-      const result = await this.deps.useCase.execute(event);
-      channel.ack(msg);
-      log.info(
-        { ...ctx, result },
-        result === 'sent' ? 'e-mail enviado' : 'mensagem duplicada, ignorada',
+      // Erro de infraestrutura (Redis) ou envio em curso: segura a mensagem e tenta de novo.
+      // Devolver para a fila na hora gastaria o x-delivery-limit em milissegundos.
+      outcome = await this.withBackoff(
+        () => this.deps.useCase.execute(event),
+        (error) => !(error instanceof SendFailedError),
+        ctx,
       );
-      return result;
     } catch (error) {
-      if (!(error instanceof SendFailedError)) {
-        log.warn({ ...ctx, err: String(error) }, 'erro de infraestrutura, devolvendo para a fila');
-        channel.nack(msg, false, true);
-        return 'requeued';
-      }
+      if (!(error instanceof SendFailedError)) throw error;
       return this.scheduleRetry(msg, attempt, { ...ctx, err: describeSendError(error.cause) });
     } finally {
       stopTimer();
     }
+
+    if (outcome === STOPPED) return this.requeue(msg, ctx);
+    this.settle(() => channel.ack(msg), ctx);
+    log.info(
+      { ...ctx, result: outcome },
+      outcome === 'sent' ? 'e-mail enviado' : 'mensagem duplicada, ignorada',
+    );
+    return outcome;
   }
 
   private async scheduleRetry(msg: ConsumeMessage, attempt: number, ctx: object): Promise<Result> {
     const { channel, log, queue, republish } = this.deps;
     const next = nextDestination(queue, attempt);
-    try {
-      await republish(next.queue, msg, next.attempt);
-    } catch (error) {
-      log.warn(
-        { ...ctx, queue: next.queue, publishErr: String(error) },
-        'falha ao republicar, devolvendo para a fila',
-      );
-      channel.nack(msg, false, true);
-      return 'requeued';
-    }
-    channel.ack(msg);
+    const published = await this.withBackoff(
+      () => republish(next.queue, msg, next.attempt),
+      () => true,
+      { ...ctx, queue: next.queue },
+    );
+    if (published === STOPPED) return this.requeue(msg, ctx);
+
+    this.settle(() => channel.ack(msg), ctx);
     const deadLetter = next.queue.endsWith('.dlq');
     log[deadLetter ? 'error' : 'warn'](
       { ...ctx, queue: next.queue },
@@ -183,6 +197,48 @@ export class Consumer {
         : 'envio falhou, agendado novo envio',
     );
     return deadLetter ? 'dead_letter' : 'retry';
+  }
+
+  /**
+   * Repete a operação com backoff exponencial enquanto o erro for transitório. Se o
+   * desligamento começar, desiste e devolve STOPPED para a mensagem voltar à fila.
+   */
+  private async withBackoff<T>(
+    operation: () => Promise<T>,
+    isTransient: (error: unknown) => boolean,
+    ctx: object,
+  ): Promise<T | typeof STOPPED> {
+    const sleep = this.deps.sleep ?? Bun.sleep;
+    for (let failures = 0; ; failures++) {
+      try {
+        return await operation();
+      } catch (error) {
+        if (!isTransient(error)) throw error;
+        const delay = Math.min(BACKOFF_BASE_MS * 2 ** failures, BACKOFF_MAX_MS);
+        this.deps.log.warn(
+          { ...ctx, err: String(error), retryInMs: delay },
+          'falha transitória, tentando de novo',
+        );
+        if (!this.consuming) return STOPPED;
+        await sleep(delay);
+        if (!this.consuming) return STOPPED;
+      }
+    }
+  }
+
+  private requeue(msg: ConsumeMessage, ctx: object): Result {
+    this.deps.log.warn(ctx, 'desligando: devolvendo mensagem para a fila');
+    this.settle(() => this.deps.channel.nack(msg, false, true), ctx);
+    return 'requeued';
+  }
+
+  /** ack/nack lançam se o canal fechou. A mensagem volta sozinha para a fila nesse caso. */
+  private settle(action: () => void, ctx: object): void {
+    try {
+      action();
+    } catch (error) {
+      this.deps.log.error({ ...ctx, err: String(error) }, 'canal fechado ao confirmar mensagem');
+    }
   }
 }
 
