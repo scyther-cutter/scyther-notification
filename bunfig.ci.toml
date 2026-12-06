@@ -1,0 +1,9 @@
+[test]
+root = "."
+pathIgnorePatterns = ["**/node_modules/**", "**/coverage/**"]
+coverage = true
+coverageReporter = ["text", "lcov"]
+coverageDir = "./coverage"
+coverageThreshold = { lines = 0.8, functions = 0.8, statements = 0.8 }
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["**/node_modules/**", "**/test/**", "src/main.ts"]
