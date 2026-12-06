@@ -6,7 +6,7 @@ CHART ?= ../scyther-chart
 test:
 	bun test
 
-test-all: sync-fixtures
+test-all:
 	INTEGRATION=1 bun test
 
 cover:
