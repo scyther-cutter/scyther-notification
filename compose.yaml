@@ -1,0 +1,25 @@
+name: scyther
+
+include:
+  - ../scyther-chart/compose.yaml
+
+services:
+  notification:
+    build: .
+    environment:
+      AMQP_URL: amqp://scyther:scyther@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      MAIL_FROM: Scyther <nao-responda@scyther.local>
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:5173}
+      LOG_LEVEL: info
+    ports:
+      - '${NOTIFICATION_HTTP_PORT:-8082}:8080'
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
