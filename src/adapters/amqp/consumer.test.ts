@@ -11,7 +11,7 @@ import type { VideoEvent } from '../../domain/events';
 import { Consumer, type ConsumerChannel, type Republisher } from './consumer';
 import { ATTEMPT_HEADER } from './retry';
 
-const QUEUE = 'scyther-notifier.inbox';
+const QUEUE = 'scyther-notification.inbox';
 const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 
 class FakeChannel implements ConsumerChannel {

@@ -5,7 +5,7 @@ const positiveInt = z.coerce.number().int().positive();
 
 const schema = z.object({
   AMQP_URL: z.string().min(1),
-  AMQP_QUEUE: z.string().min(1).default('scyther-notifier.inbox'),
+  AMQP_QUEUE: z.string().min(1).default('scyther-notification.inbox'),
   AMQP_PREFETCH: positiveInt.default(10),
   REDIS_URL: z.string().min(1),
   IDEMPOTENCY_TTL_SECONDS: positiveInt.default(604800),

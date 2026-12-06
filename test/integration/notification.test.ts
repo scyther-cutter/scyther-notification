@@ -6,7 +6,7 @@ import { loadConfig } from '../../src/config';
 import { type Service, startService } from '../../src/service';
 import { startStack, type Stack } from './containers';
 
-const QUEUE = 'scyther-notifier.inbox';
+const QUEUE = 'scyther-notification.inbox';
 const CLOSED_PORT = 1;
 const silentLog = { info() {}, warn() {}, error() {} };
 

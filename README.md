@@ -15,7 +15,7 @@ Design, ADRs e contratos: [`scyther-cutter/scyther-docs`](https://github.com/scy
 ## Como funciona
 
 ```
-worker ──▶ scyther.events ──▶ scyther-notifier.inbox ──▶ scyther-notification ──▶ SMTP (Mailpit)
+worker ──▶ scyther.events ──▶ scyther-notification.inbox ──▶ scyther-notification ──▶ SMTP (Mailpit)
                                      ▲     │ falha de envio
                      TTL 5s / 30s    │     ▼
                          .retry.5s / .retry.30s          3ª falha ──▶ .dlq
@@ -79,23 +79,23 @@ Para disparar um e-mail sem o worker, publique um exemplo dos contratos pelo pai
 
 ## Configuração
 
-| Variável                      | Padrão                   |                                                                      |
-| ----------------------------- | ------------------------ | -------------------------------------------------------------------- |
-| `AMQP_URL`                    | —                        | obrigatória                                                          |
-| `AMQP_QUEUE`                  | `scyther-notifier.inbox` | as filas de espera e a DLQ derivam deste nome                        |
-| `AMQP_PREFETCH`               | `10`                     | envios em paralelo                                                   |
-| `REDIS_URL`                   | —                        | obrigatória                                                          |
-| `IDEMPOTENCY_TTL_SECONDS`     | `604800` (7 dias)        |                                                                      |
-| `SMTP_HOST`                   | —                        | obrigatória                                                          |
-| `SMTP_PORT`                   | `1025`                   |                                                                      |
-| `SMTP_SECURE`                 | `false`                  | TLS direto (porta 465)                                               |
-| `SMTP_USER`, `SMTP_PASSWORD`  | —                        | para SMTP real (ADR 0014)                                            |
-| `MAIL_FROM`                   | —                        | obrigatória, ex. `Scyther <nao-responda@scyther.local>`              |
-| `WEB_BASE_URL`                | —                        | obrigatória. O link do e-mail é `{WEB_BASE_URL}/videos/{videoId}`    |
-| `HTTP_PORT`                   | `8080`                   |                                                                      |
-| `SHUTDOWN_TIMEOUT_SECONDS`    | `30`                     | espera dos envios em curso no SIGTERM                                |
-| `LOG_LEVEL`                   | `info`                   |                                                                      |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | —                        | sem ela, os spans não são exportados (os logs ainda levam `traceId`) |
+| Variável                      | Padrão                       |                                                                      |
+| ----------------------------- | ---------------------------- | -------------------------------------------------------------------- |
+| `AMQP_URL`                    | —                            | obrigatória                                                          |
+| `AMQP_QUEUE`                  | `scyther-notification.inbox` | as filas de espera e a DLQ derivam deste nome                        |
+| `AMQP_PREFETCH`               | `10`                         | envios em paralelo                                                   |
+| `REDIS_URL`                   | —                            | obrigatória                                                          |
+| `IDEMPOTENCY_TTL_SECONDS`     | `604800` (7 dias)            |                                                                      |
+| `SMTP_HOST`                   | —                            | obrigatória                                                          |
+| `SMTP_PORT`                   | `1025`                       |                                                                      |
+| `SMTP_SECURE`                 | `false`                      | TLS direto (porta 465)                                               |
+| `SMTP_USER`, `SMTP_PASSWORD`  | —                            | para SMTP real (ADR 0014)                                            |
+| `MAIL_FROM`                   | —                            | obrigatória, ex. `Scyther <nao-responda@scyther.local>`              |
+| `WEB_BASE_URL`                | —                            | obrigatória. O link do e-mail é `{WEB_BASE_URL}/videos/{videoId}`    |
+| `HTTP_PORT`                   | `8080`                       |                                                                      |
+| `SHUTDOWN_TIMEOUT_SECONDS`    | `30`                         | espera dos envios em curso no SIGTERM                                |
+| `LOG_LEVEL`                   | `info`                       |                                                                      |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | —                            | sem ela, os spans não são exportados (os logs ainda levam `traceId`) |
 
 ## Testes
 

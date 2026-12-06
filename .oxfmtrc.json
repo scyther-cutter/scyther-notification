@@ -2,5 +2,5 @@
   "singleQuote": true,
   "semi": true,
   "printWidth": 100,
-  "ignorePatterns": ["contracts/**", "coverage/**"]
+  "ignorePatterns": ["contracts/**", "coverage/**", "test/fixtures/**"]
 }

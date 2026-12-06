@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ATTEMPT_HEADER, nextDestination, readAttempt } from './retry';
 
-const QUEUE = 'scyther-notifier.inbox';
+const QUEUE = 'scyther-notification.inbox';
 
 describe('nextDestination', () => {
   test.each([

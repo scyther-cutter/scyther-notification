@@ -13,7 +13,7 @@ describe('loadConfig', () => {
   test('aplica os valores padrão', () => {
     const config = loadConfig(required);
 
-    expect(config.amqpQueue).toBe('scyther-notifier.inbox');
+    expect(config.amqpQueue).toBe('scyther-notification.inbox');
     expect(config.amqpPrefetch).toBe(10);
     expect(config.idempotencyTtlSeconds).toBe(604800);
     expect(config.httpPort).toBe(8080);

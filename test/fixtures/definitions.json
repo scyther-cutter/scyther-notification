@@ -4,7 +4,9 @@
       "name": "scyther",
       "password_hash": "Q3P4YEoXQraoU4ixV8aJmgQ0fIUS2NDKMSEa+ZR/g+MOetDP",
       "hashing_algorithm": "rabbit_password_hashing_sha256",
-      "tags": ["administrator"]
+      "tags": [
+        "administrator"
+      ]
     }
   ],
   "vhosts": [
@@ -136,7 +138,7 @@
       }
     },
     {
-      "name": "scyther-notifier.inbox",
+      "name": "scyther-notification.inbox",
       "vhost": "/",
       "durable": true,
       "auto_delete": false,
@@ -145,12 +147,12 @@
         "x-dead-letter-strategy": "at-least-once",
         "x-overflow": "reject-publish",
         "x-dead-letter-exchange": "",
-        "x-dead-letter-routing-key": "scyther-notifier.inbox.dlq",
+        "x-dead-letter-routing-key": "scyther-notification.inbox.dlq",
         "x-delivery-limit": 10
       }
     },
     {
-      "name": "scyther-notifier.inbox.retry.5s",
+      "name": "scyther-notification.inbox.retry.5s",
       "vhost": "/",
       "durable": true,
       "auto_delete": false,
@@ -160,11 +162,11 @@
         "x-overflow": "reject-publish",
         "x-message-ttl": 5000,
         "x-dead-letter-exchange": "",
-        "x-dead-letter-routing-key": "scyther-notifier.inbox"
+        "x-dead-letter-routing-key": "scyther-notification.inbox"
       }
     },
     {
-      "name": "scyther-notifier.inbox.retry.30s",
+      "name": "scyther-notification.inbox.retry.30s",
       "vhost": "/",
       "durable": true,
       "auto_delete": false,
@@ -174,11 +176,11 @@
         "x-overflow": "reject-publish",
         "x-message-ttl": 30000,
         "x-dead-letter-exchange": "",
-        "x-dead-letter-routing-key": "scyther-notifier.inbox"
+        "x-dead-letter-routing-key": "scyther-notification.inbox"
       }
     },
     {
-      "name": "scyther-notifier.inbox.dlq",
+      "name": "scyther-notification.inbox.dlq",
       "vhost": "/",
       "durable": true,
       "auto_delete": false,
@@ -207,7 +209,7 @@
     {
       "source": "scyther.events",
       "vhost": "/",
-      "destination": "scyther-notifier.inbox",
+      "destination": "scyther-notification.inbox",
       "destination_type": "queue",
       "routing_key": "evt.video.completed",
       "arguments": {}
@@ -215,7 +217,7 @@
     {
       "source": "scyther.events",
       "vhost": "/",
-      "destination": "scyther-notifier.inbox",
+      "destination": "scyther-notification.inbox",
       "destination_type": "queue",
       "routing_key": "evt.video.failed",
       "arguments": {}
