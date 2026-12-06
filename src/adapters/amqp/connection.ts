@@ -36,7 +36,7 @@ export function createRepublisher(confirmChannel: ConfirmChannel): Republisher {
           type: properties.type,
           correlationId: properties.correlationId,
           timestamp: properties.timestamp,
-          headers: { ...(properties.headers ?? {}), [ATTEMPT_HEADER]: attempt },
+          headers: { ...properties.headers, [ATTEMPT_HEADER]: attempt },
         },
         (err) => (err ? reject(err) : resolve()),
       );
