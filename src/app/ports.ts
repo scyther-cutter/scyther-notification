@@ -1,11 +1,5 @@
 import type { Email } from '../domain/emails';
 
-/**
- * claimed: reservado agora, pode enviar.
- * done: já foi enviado antes (duplicata).
- * in_flight: outro envio está em curso, ou um processo morreu no meio dele e a reserva ainda
- * não expirou.
- */
 export type ClaimResult = 'claimed' | 'done' | 'in_flight';
 
 export interface IdempotencyStore {

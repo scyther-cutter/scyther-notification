@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-// Em tempo de execução o consumidor ignora campos desconhecidos (regras de evolução dos
-// contratos). Os schemas estritos ficam nos testes de contrato.
+// Não estrito de propósito: as regras de evolução dos contratos mandam ignorar campos novos.
 const envelope = {
   messageId: z.string().min(1),
   occurredAt: z.string().min(1),

@@ -6,7 +6,6 @@ import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 
-/** Sem endpoint, os spans existem (traceId nos logs, propagação) mas não são exportados. */
 export function startTracing(serviceName: string, otlpEndpoint?: string) {
   const contextManager = new AsyncLocalStorageContextManager().enable();
   const provider = new TracerProvider({

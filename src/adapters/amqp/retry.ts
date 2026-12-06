@@ -1,5 +1,4 @@
-// O attempt do envelope conta as tentativas de processamento do worker. O notifier conta as
-// próprias tentativas de envio neste header e republica o corpo intacto.
+// O attempt do envelope é do worker; usá-lo deixaria um failed com attempt 3 sem nenhum reenvio.
 export const ATTEMPT_HEADER = 'x-notification-attempt';
 
 const waitQueues = ['.retry.5s', '.retry.30s'];

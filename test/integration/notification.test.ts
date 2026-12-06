@@ -7,6 +7,7 @@ import { type Service, startService } from '../../src/service';
 import { startStack, type Stack } from './containers';
 
 const QUEUE = 'scyther-notifier.inbox';
+const CLOSED_PORT = 1;
 const silentLog = { info() {}, warn() {}, error() {} };
 
 const withNewId = <T extends object>(example: T) => ({
@@ -108,8 +109,7 @@ describe.skipIf(!process.env.INTEGRATION)('integração', () => {
   });
 
   test('com o SMTP fora, a mensagem passa pelas filas de espera e cai na DLQ', async () => {
-    // Porta onde nada escuta: o envio falha com ECONNREFUSED em toda tentativa.
-    service = await startService(configFor(1), silentLog);
+    service = await startService(configFor(CLOSED_PORT), silentLog);
     const event = withNewId(failedExample);
 
     publish(event);

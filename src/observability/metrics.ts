@@ -1,5 +1,4 @@
 import { Counter, Histogram, Registry, collectDefaultMetrics } from 'prom-client';
-import type { Result } from '../adapters/amqp/consumer';
 
 export type Metrics = {
   registry: Registry;
@@ -27,6 +26,3 @@ export function createMetrics(): Metrics {
     }),
   };
 }
-
-// Garante em tempo de compilação que os resultados do consumidor cabem no rótulo.
-export type ResultLabel = Result;

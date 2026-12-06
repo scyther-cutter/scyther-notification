@@ -15,7 +15,6 @@ async function shutdown(reason: string, exitCode: number) {
   process.exit(exitCode);
 }
 
-// Sem reconexão: se o broker cair, o processo sai e o orquestrador reinicia (como o worker).
 service.onConnectionLost(() => void shutdown('amqp-close', 1));
 process.on('SIGTERM', () => void shutdown('SIGTERM', 0));
 process.on('SIGINT', () => void shutdown('SIGINT', 0));

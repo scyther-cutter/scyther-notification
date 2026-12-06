@@ -1,5 +1,4 @@
-// O coverageThreshold do Bun reprova se qualquer arquivo ficar abaixo do mínimo. O gate do
-// projeto é sobre o total do repositório (≥ 80%), então somamos o lcov aqui.
+// O coverageThreshold do Bun é por arquivo; o gate do projeto é sobre o total.
 
 export type Summary = { lines: number; functions: number };
 

@@ -15,7 +15,6 @@ export type ConsumerChannel = {
   cancel(consumerTag: string): Promise<unknown>;
 };
 
-/** Publica a mensagem na fila pela exchange padrão e só resolve depois do confirm. */
 export type Republisher = (queue: string, msg: ConsumeMessage, attempt: number) => Promise<void>;
 
 export type Result = NotifyResult | 'retry' | 'dead_letter' | 'invalid' | 'requeued';
@@ -38,7 +37,6 @@ type Deps = {
   useCase: { execute(event: VideoEvent): Promise<NotifyResult> };
   metrics: ConsumerMetrics;
   log: Log;
-  /** Chamado quando o broker cancela o consumidor (fila apagada, por exemplo). */
   onCancel?: () => void;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -71,7 +69,6 @@ export class Consumer {
     return this.consuming;
   }
 
-  /** Resolve quando não há mensagem em processamento. */
   async idle(): Promise<void> {
     while (this.inFlight.size > 0) await Promise.all(this.inFlight);
   }
@@ -79,7 +76,6 @@ export class Consumer {
   async stop(timeoutMs: number): Promise<void> {
     this.consuming = false;
     if (this.consumerTag) {
-      // Se o cancel falhar, o canal já caiu e as mensagens sem ack voltam para a fila.
       await this.deps.channel.cancel(this.consumerTag).catch(() => undefined);
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -155,8 +151,7 @@ export class Consumer {
     const stopTimer = this.deps.metrics.sendDuration.startTimer({ type: event.type });
     let outcome: NotifyResult | typeof STOPPED;
     try {
-      // Erro de infraestrutura (Redis) ou envio em curso: segura a mensagem e tenta de novo.
-      // Devolver para a fila na hora gastaria o x-delivery-limit em milissegundos.
+      // Segura a mensagem em vez de nack: requeue imediato gasta o x-delivery-limit em milissegundos.
       outcome = await this.withBackoff(
         () => this.deps.useCase.execute(event),
         (error) => !(error instanceof SendFailedError),
@@ -199,10 +194,6 @@ export class Consumer {
     return deadLetter ? 'dead_letter' : 'retry';
   }
 
-  /**
-   * Repete a operação com backoff exponencial enquanto o erro for transitório. Se o
-   * desligamento começar, desiste e devolve STOPPED para a mensagem voltar à fila.
-   */
   private async withBackoff<T>(
     operation: () => Promise<T>,
     isTransient: (error: unknown) => boolean,
@@ -232,7 +223,6 @@ export class Consumer {
     return 'requeued';
   }
 
-  /** ack/nack lançam se o canal fechou. A mensagem volta sozinha para a fila nesse caso. */
   private settle(action: () => void, ctx: object): void {
     try {
       action();
@@ -242,10 +232,7 @@ export class Consumer {
   }
 }
 
-/**
- * A mensagem de erro do SMTP costuma repetir o destinatário. O log leva só os campos que
- * identificam o tipo de falha.
- */
+// A mensagem de erro do SMTP costuma conter o e-mail do destinatário.
 export function describeSendError(error: unknown): {
   name: string;
   code?: string;

@@ -11,9 +11,7 @@ import { createMetrics } from './observability/metrics';
 export type Service = {
   httpPort: number;
   isReady(): boolean;
-  /** Para de consumir, espera os envios em curso e fecha as conexões. */
   stop(): Promise<void>;
-  /** Chamado se o RabbitMQ ou o Redis caírem de vez fora de um stop(). */
   onConnectionLost(listener: () => void): void;
 };
 
@@ -75,7 +73,6 @@ export async function startService(config: Config, log: Log): Promise<Service> {
       if (stopping) return;
       stopping = true;
       await consumer.stop(config.shutdownTimeoutMs);
-      // Fechar a conexão devolve para a fila o que ainda não teve ack.
       await amqp.connection.close().catch(() => undefined);
       redis.close();
       transport.close();
