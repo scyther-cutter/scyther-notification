@@ -9,6 +9,11 @@ import { startStack, type Stack } from './containers';
 const QUEUE = 'scyther-notifier.inbox';
 const silentLog = { info() {}, warn() {}, error() {} };
 
+const withNewId = <T extends object>(example: T) => ({
+  ...example,
+  messageId: crypto.randomUUID(),
+});
+
 type Mail = { To: { Address: string }[]; Subject: string };
 
 async function eventually<T>(read: () => Promise<T>, ok: (value: T) => boolean, timeoutMs: number) {
@@ -50,11 +55,6 @@ describe.skipIf(!process.env.INTEGRATION)('integração', () => {
       type: body.type,
       correlationId: body.correlationId,
     });
-
-  const withNewId = <T extends object>(example: T) => ({
-    ...example,
-    messageId: crypto.randomUUID(),
-  });
 
   beforeAll(async () => {
     stack = await startStack();
