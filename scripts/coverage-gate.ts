@@ -3,13 +3,15 @@
 
 export type Summary = { lines: number; functions: number };
 
+const ratio = (hit: number, found: number) => (found === 0 ? 0 : hit / found);
+const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+
 export function summarize(lcov: string): Summary {
   const totals = { LF: 0, LH: 0, FNF: 0, FNH: 0 };
   for (const line of lcov.split('\n')) {
     const [key, value] = line.split(':');
     if (key && key in totals) totals[key as keyof typeof totals] += Number(value);
   }
-  const ratio = (hit: number, found: number) => (found === 0 ? 0 : hit / found);
   return { lines: ratio(totals.LH, totals.LF), functions: ratio(totals.FNH, totals.FNF) };
 }
 
@@ -27,7 +29,6 @@ if (import.meta.main) {
   const path = process.argv[2] ?? 'coverage/lcov.info';
   const summary = summarize(await Bun.file(path).text());
   const failures = checkCoverage(summary, 0.8);
-  const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
   process.stdout.write(
     `cobertura total: linhas ${pct(summary.lines)}, funções ${pct(summary.functions)}\n`,
   );
