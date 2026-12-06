@@ -265,3 +265,38 @@ describe('Consumer', () => {
     });
   });
 });
+
+describe('logs', () => {
+  test('não registram a mensagem crua do erro de SMTP (pode conter e-mail)', async () => {
+    const lines: string[] = [];
+    const capture = (obj: object, msg?: string) => void lines.push(JSON.stringify({ ...obj, msg }));
+    const smtpError = Object.assign(
+      new Error('550 5.1.1 <lucas@example.com>: recipient rejected'),
+      {
+        code: 'EENVELOPE',
+        responseCode: 550,
+      },
+    );
+    const channel = new FakeChannel();
+    const consumer = new Consumer({
+      channel,
+      queue: QUEUE,
+      useCase: {
+        execute: async () => {
+          throw new SendFailedError('falha', { cause: smtpError });
+        },
+      },
+      metrics: counts().metrics,
+      log: { info: capture, warn: capture, error: capture },
+      republish: async () => undefined,
+    });
+    await consumer.start();
+
+    await deliver(channel, consumer, message(failedExample));
+
+    const output = lines.join('\n');
+    expect(output).not.toContain('lucas@example.com');
+    expect(output).toContain('EENVELOPE');
+    expect(output).toContain('550');
+  });
+});

@@ -155,7 +155,7 @@ export class Consumer {
         channel.nack(msg, false, true);
         return 'requeued';
       }
-      return this.scheduleRetry(msg, attempt, { ...ctx, err: String(error.cause ?? error) });
+      return this.scheduleRetry(msg, attempt, { ...ctx, err: describeSendError(error.cause) });
     } finally {
       stopTimer();
     }
@@ -184,4 +184,22 @@ export class Consumer {
     );
     return deadLetter ? 'dead_letter' : 'retry';
   }
+}
+
+/**
+ * A mensagem de erro do SMTP costuma repetir o destinatário. O log leva só os campos que
+ * identificam o tipo de falha.
+ */
+export function describeSendError(error: unknown): {
+  name: string;
+  code?: string;
+  responseCode?: number;
+} {
+  if (!(error instanceof Error)) return { name: typeof error };
+  const { code, responseCode } = error as { code?: unknown; responseCode?: unknown };
+  return {
+    name: error.name,
+    ...(typeof code === 'string' && { code }),
+    ...(typeof responseCode === 'number' && { responseCode }),
+  };
 }
