@@ -3,7 +3,7 @@ root = "."
 pathIgnorePatterns = ["**/node_modules/**", "**/coverage/**"]
 coverage = true
 coverageReporter = ["text", "lcov"]
+# O gate de 80% é sobre o total, em scripts/coverage-gate.ts (o do Bun é por arquivo).
 coverageDir = "./coverage"
-coverageThreshold = { lines = 0.8, functions = 0.8, statements = 0.8 }
 coverageSkipTestFiles = true
-coveragePathIgnorePatterns = ["**/node_modules/**", "**/test/**", "src/main.ts"]
+coveragePathIgnorePatterns = ["**/node_modules/**", "**/test/**", "scripts/**", "src/main.ts"]

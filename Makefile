@@ -11,6 +11,7 @@ test-all:
 
 cover:
 	bun test --config=./bunfig.ci.toml
+	bun run scripts/coverage-gate.ts
 
 lint:
 	bunx oxlint

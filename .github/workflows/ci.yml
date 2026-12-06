@@ -26,10 +26,13 @@ jobs:
           bunx oxfmt --check
           bunx tsc --noEmit
 
-      - name: Testes (unitários, contrato e integração) com gate de cobertura
+      - name: Testes (unitários, contrato e integração)
         run: bun test --config=./bunfig.ci.toml
         env:
           INTEGRATION: '1'
+
+      - name: Gate de cobertura (80% do total)
+        run: bun run scripts/coverage-gate.ts
 
       - uses: actions/upload-artifact@v4
         if: always()
