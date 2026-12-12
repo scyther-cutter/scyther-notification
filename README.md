@@ -125,6 +125,9 @@ make lint         # oxlint, oxfmt, tsc
 1. `qualidade`: oxlint, oxfmt, tsc, testes com integração, gate de 80% e SonarCloud quando o
    secret `SONAR_TOKEN` existe.
 2. `contratos`: `make check-contracts` contra o `scyther-docs` (secret `DOCS_TOKEN`).
-3. `imagem`: build, scan do Trivy (falha com CVE alta ou crítica que tenha correção) e, na `main`,
-   push no ECR com a tag do commit e `latest`. O push precisa dos secrets `AWS_ACCESS_KEY_ID`,
+3. `imagem`: build e scan do Trivy (falha com CVE alta ou crítica que tenha correção).
+4. `publicar` (só na `main`): carrega a imagem já escaneada e faz push no ECR com a tag do commit
+   e `latest`. Fica num job à parte para as credenciais nunca dividirem o runner com o scanner. O push precisa dos secrets `AWS_ACCESS_KEY_ID`,
    `AWS_SECRET_ACCESS_KEY` e `AWS_SESSION_TOKEN` da sessão do Academy.
+
+Toda action de terceiros é fixada por SHA de commit, com a versão em comentário.
