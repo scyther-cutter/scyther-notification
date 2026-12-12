@@ -117,3 +117,14 @@ make lint         # oxlint, oxfmt, tsc
 - `scyther_notification_messages_total{type,result}`, com `result` em `sent`, `duplicate`,
   `retry`, `dead_letter`, `invalid` e `requeued`.
 - `scyther_notification_send_duration_seconds{type}`.
+
+## CI
+
+`.github/workflows/ci.yml`, em todo PR e na `main`:
+
+1. `qualidade`: oxlint, oxfmt, tsc, testes com integração, gate de 80% e SonarCloud quando o
+   secret `SONAR_TOKEN` existe.
+2. `contratos`: `make check-contracts` contra o `scyther-docs` (secret `DOCS_TOKEN`).
+3. `imagem`: build, scan do Trivy (falha com CVE alta ou crítica que tenha correção) e, na `main`,
+   push no ECR com a tag do commit e `latest`. O push precisa dos secrets `AWS_ACCESS_KEY_ID`,
+   `AWS_SECRET_ACCESS_KEY` e `AWS_SESSION_TOKEN` da sessão do Academy.
