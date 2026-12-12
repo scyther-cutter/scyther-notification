@@ -4,7 +4,7 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
 
 # Distroless em vez da imagem slim do Bun: sem apt, shell nem utilitários do Debian, que o Trivy
-# reprovava por CVEs de pacotes que o serviço nunca usa. Mesmo padrão da scyther-api.
+# reprovava por CVEs de pacotes que o serviço nunca usa.
 FROM gcr.io/distroless/cc-debian13:nonroot
 WORKDIR /app
 ENV NODE_ENV=production
