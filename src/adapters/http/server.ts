@@ -10,13 +10,13 @@ export function startHttpServer({ port, ready, registry }: Options) {
         case '/healthz':
           return new Response('ok');
         case '/readyz':
-          return ready() ? new Response('ok') : new Response('não pronto', { status: 503 });
+          return ready() ? new Response('ok') : new Response('not ready', { status: 503 });
         case '/metrics':
           return new Response(await registry.metrics(), {
             headers: { 'content-type': registry.contentType },
           });
         default:
-          return new Response('não encontrado', { status: 404 });
+          return new Response('not found', { status: 404 });
       }
     },
   });

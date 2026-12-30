@@ -49,7 +49,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
     const fields = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
-    throw new Error(`configuração inválida: ${fields}`);
+    throw new Error(`invalid configuration: ${fields}`);
   }
   const e = parsed.data;
 
@@ -69,11 +69,18 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     idempotencyTtlSeconds: e.IDEMPOTENCY_TTL_SECONDS,
     smtp,
     mailFrom: e.MAIL_FROM,
-    webBaseUrl: e.WEB_BASE_URL.replace(/\/+$/, ''),
+    webBaseUrl: withoutTrailingSlashes(e.WEB_BASE_URL),
     httpPort: e.HTTP_PORT,
     shutdownTimeoutMs: e.SHUTDOWN_TIMEOUT_SECONDS * 1000,
     logLevel: e.LOG_LEVEL,
   };
-  if (e.OTEL_EXPORTER_OTLP_ENDPOINT) config.otlpEndpoint = e.OTEL_EXPORTER_OTLP_ENDPOINT;
+  if (e.OTEL_EXPORTER_OTLP_ENDPOINT)
+    config.otlpEndpoint = withoutTrailingSlashes(e.OTEL_EXPORTER_OTLP_ENDPOINT);
   return config;
+}
+
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end--;
+  return url.slice(0, end);
 }

@@ -15,7 +15,7 @@ export type Service = {
   onConnectionLost(listener: () => void): void;
 };
 
-// Precisa passar do tempo máximo de um envio (timeouts do SMTP somam 40 s).
+// Must exceed the longest possible send (the SMTP timeouts add up to 40 s).
 const PENDING_TTL_SECONDS = 120;
 
 export async function startService(config: Config, log: Log): Promise<Service> {
@@ -39,7 +39,7 @@ export async function startService(config: Config, log: Log): Promise<Service> {
     }),
     metrics,
     log,
-    onCancel: () => connectionLost('consumidor cancelado pelo broker'),
+    onCancel: () => connectionLost('consumer cancelled by the broker'),
   });
   const isReady = () => consumer.isConsuming() && redis.connected;
   const http = startHttpServer({
@@ -51,17 +51,17 @@ export async function startService(config: Config, log: Log): Promise<Service> {
   let stopping = false;
   const lostListeners: (() => void)[] = [];
   amqp.connection.on('error', (err: Error) =>
-    log.error({ err: err.message }, 'erro na conexão com o RabbitMQ'),
+    log.error({ err: err.message }, 'RabbitMQ connection error'),
   );
   function connectionLost(reason: string) {
     if (stopping) return;
-    log.error({ reason }, 'dependência perdida, encerrando');
+    log.error({ reason }, 'dependency lost, shutting down');
     for (const listener of lostListeners) listener();
   }
-  amqp.connection.on('close', () => connectionLost('conexão com o RabbitMQ fechada'));
-  // O cliente do Bun só chama onclose depois de esgotar as tentativas de reconexão.
-  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- RedisClient só expõe onclose
-  redis.onclose = () => connectionLost('conexão com o Redis perdida');
+  amqp.connection.on('close', () => connectionLost('RabbitMQ connection closed'));
+  // Bun's client only calls onclose after it runs out of reconnection attempts.
+  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- RedisClient only exposes onclose
+  redis.onclose = () => connectionLost('Redis connection lost');
 
   await consumer.start();
 

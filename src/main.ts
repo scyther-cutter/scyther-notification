@@ -9,7 +9,7 @@ const log = createLogger(config.logLevel);
 const service = await startService(config, log);
 
 async function shutdown(reason: string, exitCode: number) {
-  log.info({ reason }, 'desligando');
+  log.info({ reason }, 'shutting down');
   await service.stop();
   await tracing.shutdown();
   process.exit(exitCode);
@@ -19,4 +19,4 @@ service.onConnectionLost(() => void shutdown('amqp-close', 1));
 process.on('SIGTERM', () => void shutdown('SIGTERM', 0));
 process.on('SIGINT', () => void shutdown('SIGINT', 0));
 
-log.info({ port: service.httpPort, queue: config.amqpQueue }, 'scyther-notification no ar');
+log.info({ port: service.httpPort, queue: config.amqpQueue }, 'scyther-notification up');

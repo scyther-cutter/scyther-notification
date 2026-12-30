@@ -14,7 +14,7 @@ export function startTracing(serviceName: string, otlpEndpoint?: string) {
       ? [
           new BatchSpanProcessor({
             exporter: new OTLPTraceExporter({
-              url: `${otlpEndpoint.replace(/\/+$/, '')}/v1/traces`,
+              url: `${otlpEndpoint}/v1/traces`,
             }),
           }),
         ]

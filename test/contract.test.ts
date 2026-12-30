@@ -18,10 +18,10 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.schema.json'))) {
 const examples = readdirSync(join(dir, 'examples')).filter((f) => f.endsWith('.json'));
 const schemaFor = (example: string) => example.replace(/\.json$/, '.v1.schema.json');
 
-describe('contratos', () => {
-  test.each(examples)('o exemplo %s passa no próprio schema', (example) => {
+describe('contracts', () => {
+  test.each(examples)('example %s passes its own schema', (example) => {
     const validate = ajv.getSchema(schemaFor(example));
-    if (!validate) throw new Error(`schema não encontrado para ${example}`);
+    if (!validate) throw new Error(`schema not found for ${example}`);
 
     const valid = validate(readJson(join(dir, 'examples', example)));
     expect(validate.errors ?? []).toEqual([]);

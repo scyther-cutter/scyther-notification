@@ -14,14 +14,14 @@ const store = (redis: RedisCommander) =>
   new RedisIdempotencyStore(redis, { ttlSeconds: 60, pendingTtlSeconds: 120 });
 
 describe('RedisIdempotencyStore', () => {
-  test('reserva como pending com SET NX e TTL curto', async () => {
+  test('claims as pending with SET NX and a short TTL', async () => {
     const redis = new FakeRedis();
 
     expect(await store(redis).claim('abc')).toBe('claimed');
     expect(redis.calls).toEqual([['SET', ['notification:abc', 'pending', 'NX', 'EX', '120']]]);
   });
 
-  test('chave já marcada como enviada é duplicata', async () => {
+  test('a key already marked as sent is a duplicate', async () => {
     const redis = new FakeRedis();
     redis.replies = [null, 'sent'];
 
@@ -29,14 +29,14 @@ describe('RedisIdempotencyStore', () => {
     expect(redis.calls[1]).toEqual(['GET', ['notification:abc']]);
   });
 
-  test('chave pending é envio em curso', async () => {
+  test('a pending key is a send in flight', async () => {
     const redis = new FakeRedis();
     redis.replies = [null, 'pending'];
 
     expect(await store(redis).claim('abc')).toBe('in_flight');
   });
 
-  test('marca como enviada com o TTL longo', async () => {
+  test('marks as sent with the long TTL', async () => {
     const redis = new FakeRedis();
 
     await store(redis).markDone('abc');
@@ -44,7 +44,7 @@ describe('RedisIdempotencyStore', () => {
     expect(redis.calls).toEqual([['SET', ['notification:abc', 'sent', 'EX', '60']]]);
   });
 
-  test('libera com DEL', async () => {
+  test('releases with DEL', async () => {
     const redis = new FakeRedis();
 
     await store(redis).release('abc');

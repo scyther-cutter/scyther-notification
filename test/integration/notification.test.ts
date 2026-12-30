@@ -27,7 +27,7 @@ async function eventually<T>(read: () => Promise<T>, ok: (value: T) => boolean, 
   return value;
 }
 
-describe.skipIf(!process.env.INTEGRATION)('integração', () => {
+describe.skipIf(!process.env.INTEGRATION)('integration', () => {
   let stack: Stack;
   let connection: ChannelModel;
   let channel: Channel;
@@ -75,7 +75,7 @@ describe.skipIf(!process.env.INTEGRATION)('integração', () => {
     await fetch(`${stack.mailpitApi}/messages`, { method: 'DELETE' });
   });
 
-  test('evt.video.failed vira um e-mail para o usuário', async () => {
+  test('evt.video.failed becomes an e-mail to the user', async () => {
     service = await startService(configFor(stack.smtpPort), silentLog);
     expect(service.isReady()).toBe(true);
 
@@ -87,7 +87,7 @@ describe.skipIf(!process.env.INTEGRATION)('integração', () => {
     expect(received[0]?.Subject).toBe('Não conseguimos processar corrompido.mp4');
   });
 
-  test('evt.video.completed vira um e-mail de conclusão', async () => {
+  test('evt.video.completed becomes a completion e-mail', async () => {
     service = await startService(configFor(stack.smtpPort), silentLog);
 
     publish(withNewId(completedExample));
@@ -96,7 +96,7 @@ describe.skipIf(!process.env.INTEGRATION)('integração', () => {
     expect(received[0]?.Subject).toBe('Seus frames de aula1.mp4 estão prontos');
   });
 
-  test('a mesma mensagem entregue duas vezes gera um e-mail', async () => {
+  test('the same message delivered twice produces one e-mail', async () => {
     service = await startService(configFor(stack.smtpPort), silentLog);
     const event = withNewId(failedExample);
 
@@ -108,7 +108,7 @@ describe.skipIf(!process.env.INTEGRATION)('integração', () => {
     expect(await mails()).toHaveLength(1);
   });
 
-  test('com o SMTP fora, a mensagem passa pelas filas de espera e cai na DLQ', async () => {
+  test('with SMTP down, the message goes through the wait queues and lands in the DLQ', async () => {
     service = await startService(configFor(CLOSED_PORT), silentLog);
     const event = withNewId(failedExample);
 
@@ -122,7 +122,7 @@ describe.skipIf(!process.env.INTEGRATION)('integração', () => {
     expect(dlq.messageCount).toBe(1);
 
     const dead = await channel.get(`${QUEUE}.dlq`, { noAck: true });
-    if (!dead) throw new Error('DLQ vazia');
+    if (!dead) throw new Error('empty DLQ');
     expect(JSON.parse(dead.content.toString()).messageId).toBe(event.messageId);
     expect(dead.properties.headers?.['x-notification-attempt']).toBe(3);
     expect(await mails()).toHaveLength(0);

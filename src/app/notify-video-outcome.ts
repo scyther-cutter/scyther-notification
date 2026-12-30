@@ -19,18 +19,18 @@ export class NotifyVideoOutcome {
 
   async execute(event: VideoEvent): Promise<NotifyResult> {
     const { store, mailer, webBaseUrl } = this.deps;
-    // Erro de template é bug: não pode virar retry de SMTP.
+    // A template error is a bug: it must not turn into an SMTP retry.
     const email = renderEmail(event, webBaseUrl);
 
     const claim = await store.claim(event.messageId);
     if (claim === 'done') return 'duplicate';
-    if (claim === 'in_flight') throw new InFlightError(`envio de ${event.messageId} em curso`);
+    if (claim === 'in_flight') throw new InFlightError(`send of ${event.messageId} in flight`);
 
     try {
       await mailer.send(email);
     } catch (cause) {
       await store.release(event.messageId);
-      throw new SendFailedError(`falha ao enviar o e-mail de ${event.type}`, { cause });
+      throw new SendFailedError(`failed to send the ${event.type} e-mail`, { cause });
     }
 
     await store.markDone(event.messageId).catch(() => undefined);

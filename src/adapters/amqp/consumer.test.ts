@@ -96,7 +96,7 @@ const sendFails: UseCase = {
 };
 
 describe('Consumer', () => {
-  test('confirma a mensagem quando envia', async () => {
+  test('acks the message when it sends', async () => {
     const { channel, consumer, recorded } = setup({ execute: async () => 'sent' });
     await consumer.start();
     const msg = message(failedExample);
@@ -107,7 +107,7 @@ describe('Consumer', () => {
     expect(recorded).toEqual(['sent']);
   });
 
-  test('confirma duplicata sem reenviar', async () => {
+  test('acks a duplicate without resending', async () => {
     const { channel, consumer, recorded } = setup({ execute: async () => 'duplicate' });
     await consumer.start();
 
@@ -117,7 +117,7 @@ describe('Consumer', () => {
     expect(recorded).toEqual(['duplicate']);
   });
 
-  test('corpo inválido vai para a DLQ', async () => {
+  test('invalid body goes to the DLQ', async () => {
     const { channel, consumer, recorded } = setup({ execute: async () => 'sent' });
     await consumer.start();
 
@@ -145,7 +145,7 @@ describe('Consumer', () => {
     expect(recorded).toEqual([result]);
   });
 
-  test('ignora o attempt do worker no envelope', async () => {
+  test('ignores the worker attempt in the envelope', async () => {
     const { channel, consumer, republished } = setup(sendFails);
     await consumer.start();
 
@@ -154,11 +154,11 @@ describe('Consumer', () => {
     expect(republished).toEqual([{ queue: `${QUEUE}.retry.5s`, attempt: 2 }]);
   });
 
-  test('segura a mensagem e republica de novo quando o confirm falha', async () => {
+  test('holds the message and republishes again when the confirm fails', async () => {
     let calls = 0;
     const { channel, consumer, sleeps, recorded } = setup(sendFails, async () => {
       calls++;
-      if (calls === 1) throw new Error('nack do broker');
+      if (calls === 1) throw new Error('broker nack');
     });
     await consumer.start();
     const msg = message(failedExample);
@@ -172,12 +172,12 @@ describe('Consumer', () => {
     expect(recorded).toEqual(['retry']);
   });
 
-  test('segura a mensagem e tenta de novo, com backoff, quando o Redis falha', async () => {
+  test('holds the message and retries with backoff when Redis fails', async () => {
     let calls = 0;
     const { channel, consumer, republished, recorded, sleeps } = setup({
       execute: async () => {
         calls++;
-        if (calls <= 5) throw new Error('redis fora do ar');
+        if (calls <= 5) throw new Error('redis down');
         return 'sent';
       },
     });
@@ -192,12 +192,12 @@ describe('Consumer', () => {
     expect(recorded).toEqual(['sent']);
   });
 
-  test('envio em curso (InFlightError) espera e tenta de novo', async () => {
+  test('send in flight (InFlightError) waits and retries', async () => {
     let calls = 0;
     const { channel, consumer, sleeps } = setup({
       execute: async () => {
         calls++;
-        if (calls === 1) throw new InFlightError('em curso');
+        if (calls === 1) throw new InFlightError('in flight');
         return 'duplicate';
       },
     });
@@ -209,12 +209,12 @@ describe('Consumer', () => {
     expect(channel.acks).toHaveLength(1);
   });
 
-  test('devolve para a fila se o desligamento começa durante a espera', async () => {
+  test('requeues if shutdown starts during the wait', async () => {
     let consumer: Consumer | undefined;
     const ctx = setup(
       {
         execute: async () => {
-          throw new Error('redis fora do ar');
+          throw new Error('redis down');
         },
       },
       undefined,
@@ -234,7 +234,7 @@ describe('Consumer', () => {
     expect(ctx.recorded).toEqual(['requeued']);
   });
 
-  test('ack que lança (canal fechado) não derruba o processo', async () => {
+  test('an ack that throws (closed channel) does not crash the process', async () => {
     const errors: string[] = [];
     const { channel, consumer } = setup({ execute: async () => 'sent' }, undefined, {
       log: { ...silentLog, error: (_obj: object, msg?: string) => void errors.push(msg ?? '') },
@@ -268,7 +268,7 @@ describe('Consumer', () => {
       context.disable();
     });
 
-    test('continua o trace do traceparent recebido', async () => {
+    test('continues the trace from the received traceparent', async () => {
       let seen: string | undefined;
       const { channel, consumer } = setup({
         execute: async () => {
@@ -288,7 +288,7 @@ describe('Consumer', () => {
     });
   });
 
-  describe('desligamento', () => {
+  describe('shutdown', () => {
     let release: () => void;
     let useCase: UseCase;
 
@@ -302,7 +302,7 @@ describe('Consumer', () => {
       };
     });
 
-    test('para de consumir e espera os envios em curso', async () => {
+    test('stops consuming and waits for in-flight sends', async () => {
       const { channel, consumer } = setup(useCase);
       await consumer.start();
       expect(consumer.isConsuming()).toBe(true);
@@ -318,7 +318,7 @@ describe('Consumer', () => {
       expect(channel.acks).toHaveLength(1);
     });
 
-    test('não espera além do prazo', async () => {
+    test('does not wait past the deadline', async () => {
       const { channel, consumer } = setup(useCase);
       await consumer.start();
       channel.onMessage?.(message(failedExample));
@@ -331,7 +331,7 @@ describe('Consumer', () => {
       release();
     });
 
-    test('mensagem nula (consumidor cancelado pelo broker) avisa quem compõe o serviço', async () => {
+    test('null message (consumer cancelled by the broker) notifies the service', async () => {
       let cancelled = 0;
       const { channel, consumer } = setup(useCase, undefined, { onCancel: () => void cancelled++ });
       await consumer.start();
@@ -345,7 +345,7 @@ describe('Consumer', () => {
 });
 
 describe('logs', () => {
-  test('não registram a mensagem crua do erro de SMTP (pode conter e-mail)', async () => {
+  test('do not record the raw SMTP error message (it may contain an e-mail)', async () => {
     const lines: string[] = [];
     const capture = (obj: object, msg?: string) => void lines.push(JSON.stringify({ ...obj, msg }));
     const smtpError = Object.assign(
@@ -361,7 +361,7 @@ describe('logs', () => {
       queue: QUEUE,
       useCase: {
         execute: async () => {
-          throw new SendFailedError('falha', { cause: smtpError });
+          throw new SendFailedError('failure', { cause: smtpError });
         },
       },
       metrics: counts().metrics,

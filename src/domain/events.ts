@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// Não estrito de propósito: as regras de evolução dos contratos mandam ignorar campos novos.
+// Not strict on purpose: the contract evolution rules say to ignore new fields.
 const envelope = {
   messageId: z.string().min(1),
   occurredAt: z.string().min(1),
@@ -53,7 +53,7 @@ export function decodeEvent(body: string | Uint8Array): VideoEvent {
   try {
     json = JSON.parse(typeof body === 'string' ? body : new TextDecoder().decode(body));
   } catch {
-    throw new InvalidMessageError('corpo da mensagem não é JSON');
+    throw new InvalidMessageError('message body is not JSON');
   }
 
   const parsed = eventSchema.safeParse(json);
@@ -61,7 +61,7 @@ export function decodeEvent(body: string | Uint8Array): VideoEvent {
     const problems = parsed.error.issues
       .map((issue) => `${issue.path.join('.') || '(raiz)'}: ${issue.message}`)
       .join('; ');
-    throw new InvalidMessageError(`evento inválido: ${problems}`);
+    throw new InvalidMessageError(`invalid event: ${problems}`);
   }
   return parsed.data;
 }

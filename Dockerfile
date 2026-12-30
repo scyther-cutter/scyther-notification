@@ -3,8 +3,8 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
 
-# Distroless em vez da imagem slim do Bun: sem apt, shell nem utilitários do Debian, que o Trivy
-# reprovava por CVEs de pacotes que o serviço nunca usa.
+# Distroless instead of Bun's slim image: no apt, shell or Debian utilities, whose CVEs failed Trivy
+# for packages the service never uses.
 FROM gcr.io/distroless/cc-debian13:nonroot
 WORKDIR /app
 ENV NODE_ENV=production

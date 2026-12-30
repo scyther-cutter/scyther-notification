@@ -1,4 +1,4 @@
-// O coverageThreshold do Bun é por arquivo; o gate do projeto é sobre o total.
+// Bun's coverageThreshold is per file; the project gate is on the total.
 
 export type Summary = { lines: number; functions: number };
 
@@ -15,7 +15,7 @@ export function summarize(lcov: string): Summary {
 }
 
 export function checkCoverage(summary: Summary, minimum: number): string[] {
-  const names: Record<keyof Summary, string> = { lines: 'linhas', functions: 'funções' };
+  const names: Record<keyof Summary, string> = { lines: 'lines', functions: 'functions' };
   return (Object.keys(names) as (keyof Summary)[])
     .filter((dimension) => summary[dimension] < minimum)
     .map(
@@ -29,10 +29,10 @@ if (import.meta.main) {
   const summary = summarize(await Bun.file(path).text());
   const failures = checkCoverage(summary, 0.8);
   process.stdout.write(
-    `cobertura total: linhas ${pct(summary.lines)}, funções ${pct(summary.functions)}\n`,
+    `total coverage: lines ${pct(summary.lines)}, functions ${pct(summary.functions)}\n`,
   );
   if (failures.length > 0) {
-    process.stderr.write(`cobertura abaixo do mínimo: ${failures.join(', ')}\n`);
+    process.stderr.write(`coverage below the minimum: ${failures.join(', ')}\n`);
     process.exit(1);
   }
 }

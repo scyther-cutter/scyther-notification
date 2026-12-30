@@ -62,7 +62,7 @@ export class Consumer {
     );
     this.consumerTag = consumerTag;
     this.consuming = true;
-    this.deps.log.info({ queue: this.deps.queue }, 'consumindo');
+    this.deps.log.info({ queue: this.deps.queue }, 'consuming');
   }
 
   isConsuming(): boolean {
@@ -85,20 +85,20 @@ export class Consumer {
     const outcome = await Promise.race([this.idle().then(() => 'idle' as const), timeout]);
     clearTimeout(timer);
     if (outcome === 'timeout') {
-      this.deps.log.warn({ pending: this.inFlight.size }, 'prazo de desligamento vencido');
+      this.deps.log.warn({ pending: this.inFlight.size }, 'shutdown deadline expired');
     }
   }
 
   private onMessage(msg: ConsumeMessage | null): void {
     if (!msg) {
       this.consuming = false;
-      this.deps.log.error({ queue: this.deps.queue }, 'consumidor cancelado pelo broker');
+      this.deps.log.error({ queue: this.deps.queue }, 'consumer cancelled by the broker');
       this.deps.onCancel?.();
       return;
     }
     const job = this.handle(msg)
       .catch((error: unknown) =>
-        this.deps.log.error({ err: String(error) }, 'erro inesperado ao tratar mensagem'),
+        this.deps.log.error({ err: String(error) }, 'unexpected error while handling a message'),
       )
       .finally(() => this.inFlight.delete(job));
     this.inFlight.add(job);
@@ -135,7 +135,7 @@ export class Consumer {
       if (!(error instanceof InvalidMessageError)) throw error;
       log.error(
         { err: error.message, messageId: msg.properties.messageId },
-        'mensagem inválida, enviando para a DLQ',
+        'invalid message, sending to the DLQ',
       );
       this.settle(() => channel.nack(msg, false, false), {});
       return 'invalid';
@@ -151,7 +151,7 @@ export class Consumer {
     const stopTimer = this.deps.metrics.sendDuration.startTimer({ type: event.type });
     let outcome: NotifyResult | typeof STOPPED;
     try {
-      // Segura a mensagem em vez de nack: requeue imediato gasta o x-delivery-limit em milissegundos.
+      // Holds the message instead of nacking: an immediate requeue burns the x-delivery-limit in milliseconds.
       outcome = await this.withBackoff(
         () => this.deps.useCase.execute(event),
         (error) => !(error instanceof SendFailedError),
@@ -168,7 +168,7 @@ export class Consumer {
     this.settle(() => channel.ack(msg), ctx);
     log.info(
       { ...ctx, result: outcome },
-      outcome === 'sent' ? 'e-mail enviado' : 'mensagem duplicada, ignorada',
+      outcome === 'sent' ? 'e-mail sent' : 'duplicate message, ignored',
     );
     return outcome;
   }
@@ -188,8 +188,8 @@ export class Consumer {
     log[deadLetter ? 'error' : 'warn'](
       { ...ctx, queue: next.queue },
       deadLetter
-        ? 'envio esgotou as tentativas, mensagem na DLQ'
-        : 'envio falhou, agendado novo envio',
+        ? 'send exhausted its attempts, message in the DLQ'
+        : 'send failed, retry scheduled',
     );
     return deadLetter ? 'dead_letter' : 'retry';
   }
@@ -208,7 +208,7 @@ export class Consumer {
         const delay = Math.min(BACKOFF_BASE_MS * 2 ** failures, BACKOFF_MAX_MS);
         this.deps.log.warn(
           { ...ctx, err: String(error), retryInMs: delay },
-          'falha transitória, tentando de novo',
+          'transient failure, retrying',
         );
         if (!this.consuming) return STOPPED;
         await sleep(delay);
@@ -218,7 +218,7 @@ export class Consumer {
   }
 
   private requeue(msg: ConsumeMessage, ctx: object): Result {
-    this.deps.log.warn(ctx, 'desligando: devolvendo mensagem para a fila');
+    this.deps.log.warn(ctx, 'shutting down: returning the message to the queue');
     this.settle(() => this.deps.channel.nack(msg, false, true), ctx);
     return 'requeued';
   }
@@ -227,12 +227,15 @@ export class Consumer {
     try {
       action();
     } catch (error) {
-      this.deps.log.error({ ...ctx, err: String(error) }, 'canal fechado ao confirmar mensagem');
+      this.deps.log.error(
+        { ...ctx, err: String(error) },
+        'channel closed while acking the message',
+      );
     }
   }
 }
 
-// A mensagem de erro do SMTP costuma conter o e-mail do destinatário.
+// SMTP error messages usually contain the recipient's e-mail.
 export function describeSendError(error: unknown): {
   name: string;
   code?: string;

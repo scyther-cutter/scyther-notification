@@ -16,19 +16,19 @@ end_of_record
 `;
 
 describe('coverage-gate', () => {
-  test('soma linhas e funções de todos os arquivos', () => {
+  test('sums lines and functions across all files', () => {
     expect(summarize(lcov)).toEqual({ lines: 35 / 40, functions: 8 / 10 });
   });
 
-  test('passa quando o total atinge o mínimo, mesmo com arquivo abaixo', () => {
+  test('passes when the total reaches the minimum, even with a file below it', () => {
     expect(checkCoverage(summarize(lcov), 0.8)).toEqual([]);
   });
 
-  test('aponta as dimensões abaixo do mínimo', () => {
-    expect(checkCoverage({ lines: 0.79, functions: 0.9 }, 0.8)).toEqual(['linhas 79.0% < 80%']);
+  test('reports the dimensions below the minimum', () => {
+    expect(checkCoverage({ lines: 0.79, functions: 0.9 }, 0.8)).toEqual(['lines 79.0% < 80%']);
   });
 
-  test('lcov vazio conta como zero', () => {
+  test('empty lcov counts as zero', () => {
     expect(summarize('')).toEqual({ lines: 0, functions: 0 });
   });
 });

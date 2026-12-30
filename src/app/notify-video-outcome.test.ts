@@ -23,7 +23,7 @@ class FakeStore implements IdempotencyStore {
   }
 
   async markDone(messageId: string) {
-    if (this.markDoneFails) throw new Error('redis caiu');
+    if (this.markDoneFails) throw new Error('redis down');
     this.state.set(messageId, 'sent');
   }
 
@@ -51,7 +51,7 @@ const setup = () => {
 };
 
 describe('NotifyVideoOutcome', () => {
-  test('envia o e-mail e marca a mensagem como enviada', async () => {
+  test('sends the e-mail and marks the message as sent', async () => {
     const { store, mailer, useCase } = setup();
 
     expect(await useCase.execute(event)).toBe('sent');
@@ -60,7 +60,7 @@ describe('NotifyVideoOutcome', () => {
     expect(store.state.get(event.messageId)).toBe('sent');
   });
 
-  test('não envia de novo a mesma mensagem', async () => {
+  test('does not send the same message again', async () => {
     const { mailer, useCase } = setup();
     await useCase.execute(event);
 
@@ -68,15 +68,15 @@ describe('NotifyVideoOutcome', () => {
     expect(mailer.sent).toHaveLength(1);
   });
 
-  test('envio em curso (pending) lança InFlightError sem enviar', async () => {
+  test('a send in flight (pending) throws InFlightError without sending', async () => {
     const { store, mailer, useCase } = setup();
     store.state.set(event.messageId, 'pending');
 
-    expect(useCase.execute(event)).rejects.toBeInstanceOf(InFlightError);
+    await expect(useCase.execute(event)).rejects.toBeInstanceOf(InFlightError);
     expect(mailer.sent).toHaveLength(0);
   });
 
-  test('e-mail enviado conta como enviado mesmo se marcar falhar', async () => {
+  test('a sent e-mail counts as sent even if marking fails', async () => {
     const { store, mailer, useCase } = setup();
     store.markDoneFails = true;
 
@@ -84,7 +84,7 @@ describe('NotifyVideoOutcome', () => {
     expect(mailer.sent).toHaveLength(1);
   });
 
-  test('libera a chave e lança SendFailedError quando o envio falha', async () => {
+  test('releases the key and throws SendFailedError when the send fails', async () => {
     const { store, mailer, useCase } = setup();
     const smtpError = new Error('ECONNREFUSED');
     mailer.failWith = smtpError;
@@ -96,9 +96,9 @@ describe('NotifyVideoOutcome', () => {
     expect(store.released).toEqual([event.messageId]);
   });
 
-  test('propaga erro do store sem enviar', async () => {
+  test('propagates a store error without sending', async () => {
     const { store, mailer, useCase } = setup();
-    store.failWith = new Error('redis fora do ar');
+    store.failWith = new Error('redis down');
 
     const error = await useCase.execute(event).catch((e: unknown) => e);
 

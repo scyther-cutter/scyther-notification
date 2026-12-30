@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { SmtpMailer, type MailTransport } from './mailer';
 
 describe('SmtpMailer', () => {
-  test('envia com remetente, destinatário, HTML e texto', async () => {
+  test('sends with sender, recipient, HTML and text', async () => {
     const sent: unknown[] = [];
     const transport: MailTransport = {
       sendMail: async (options) => {
@@ -29,12 +29,12 @@ describe('SmtpMailer', () => {
     ]);
   });
 
-  test('propaga o erro do transporte', async () => {
+  test('propagates the transport error', async () => {
     const transport: MailTransport = {
       sendMail: async () => Promise.reject(new Error('ECONNREFUSED')),
     };
 
-    expect(
+    await expect(
       new SmtpMailer(transport, 'x@y.z').send({ to: 'a@b.c', subject: 's', html: 'h', text: 't' }),
     ).rejects.toThrow('ECONNREFUSED');
   });
