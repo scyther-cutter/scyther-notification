@@ -10,7 +10,7 @@ const required = {
 };
 
 describe('loadConfig', () => {
-  test('aplica os valores padrão', () => {
+  test('applies the defaults', () => {
     const config = loadConfig(required);
 
     expect(config.amqpQueue).toBe('scyther-notification.inbox');
@@ -23,7 +23,7 @@ describe('loadConfig', () => {
     expect(config.otlpEndpoint).toBeUndefined();
   });
 
-  test('lê os valores informados', () => {
+  test('reads the given values', () => {
     const config = loadConfig({
       ...required,
       AMQP_QUEUE: 'outra.fila',
@@ -36,7 +36,7 @@ describe('loadConfig', () => {
       HTTP_PORT: '9090',
       SHUTDOWN_TIMEOUT_SECONDS: '5',
       LOG_LEVEL: 'debug',
-      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://alloy:4318',
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://alloy:4318/',
     });
 
     expect(config.amqpQueue).toBe('outra.fila');
@@ -63,11 +63,11 @@ describe('loadConfig', () => {
     },
   );
 
-  test('rejeita porta que não é número', () => {
+  test('rejects a port that is not a number', () => {
     expect(() => loadConfig({ ...required, SMTP_PORT: 'abc' })).toThrow('SMTP_PORT');
   });
 
-  test('remove a barra final do WEB_BASE_URL', () => {
+  test('strips the trailing slash from WEB_BASE_URL', () => {
     expect(loadConfig({ ...required, WEB_BASE_URL: 'https://app.test/' }).webBaseUrl).toBe(
       'https://app.test',
     );

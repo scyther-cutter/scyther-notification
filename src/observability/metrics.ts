@@ -19,7 +19,7 @@ export function createMetrics(): Metrics {
     }),
     sendDuration: new Histogram({
       name: 'scyther_notification_send_duration_seconds',
-      help: 'Tempo para tratar um evento (idempotência e envio do e-mail).',
+      help: 'Time to handle an event (idempotency and e-mail send).',
       labelNames: ['type'] as const,
       buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30],
       registers: [registry],

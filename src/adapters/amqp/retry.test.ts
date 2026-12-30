@@ -15,17 +15,17 @@ describe('nextDestination', () => {
 });
 
 describe('readAttempt', () => {
-  test('sem header é a primeira tentativa', () => {
+  test('no header is the first attempt', () => {
     expect(readAttempt(undefined)).toBe(1);
     expect(readAttempt({})).toBe(1);
   });
 
-  test('lê número e string', () => {
+  test('reads number and string', () => {
     expect(readAttempt({ [ATTEMPT_HEADER]: 2 })).toBe(2);
     expect(readAttempt({ [ATTEMPT_HEADER]: '3' })).toBe(3);
   });
 
-  test('valor inválido vira 1', () => {
+  test('invalid value becomes 1', () => {
     expect(readAttempt({ [ATTEMPT_HEADER]: 'abc' })).toBe(1);
     expect(readAttempt({ [ATTEMPT_HEADER]: 0 })).toBe(1);
   });

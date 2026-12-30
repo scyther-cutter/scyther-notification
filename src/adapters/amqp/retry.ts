@@ -1,4 +1,4 @@
-// O attempt do envelope é do worker; usá-lo deixaria um failed com attempt 3 sem nenhum reenvio.
+// The envelope attempt belongs to the worker; using it would leave a failed event with attempt 3 and no resend.
 export const ATTEMPT_HEADER = 'x-notification-attempt';
 
 const waitQueues = ['.retry.5s', '.retry.30s'];

@@ -8,38 +8,38 @@ export type Email = {
   text: string;
 };
 
-type ErrorText = { explicacao: string; podeTentarDeNovo: boolean };
+type ErrorText = { explanation: string; retryable: boolean };
 
 const errorTexts: Record<string, ErrorText> = {
   INVALID_MEDIA: {
-    explicacao: 'O arquivo enviado não é um vídeo válido ou está corrompido.',
-    podeTentarDeNovo: false,
+    explanation: 'O arquivo enviado não é um vídeo válido ou está corrompido.',
+    retryable: false,
   },
   TOO_LONG: {
-    explicacao: 'O vídeo passa da duração máxima aceita.',
-    podeTentarDeNovo: false,
+    explanation: 'O vídeo passa da duração máxima aceita.',
+    retryable: false,
   },
   TOO_LARGE: {
-    explicacao: 'O arquivo passa do tamanho máximo aceito.',
-    podeTentarDeNovo: false,
+    explanation: 'O arquivo passa do tamanho máximo aceito.',
+    retryable: false,
   },
   SOURCE_NOT_FOUND: {
-    explicacao: 'O vídeo original não está mais disponível. Ele pode ter expirado.',
-    podeTentarDeNovo: false,
+    explanation: 'O vídeo original não está mais disponível. Ele pode ter expirado.',
+    retryable: false,
   },
   FFMPEG_ERROR: {
-    explicacao: 'Tivemos um problema ao extrair os frames do vídeo.',
-    podeTentarDeNovo: true,
+    explanation: 'Tivemos um problema ao extrair os frames do vídeo.',
+    retryable: true,
   },
   STORAGE_ERROR: {
-    explicacao: 'Tivemos um problema ao ler ou gravar os arquivos.',
-    podeTentarDeNovo: true,
+    explanation: 'Tivemos um problema ao ler ou gravar os arquivos.',
+    retryable: true,
   },
 };
 
 const unknownError: ErrorText = {
-  explicacao: 'Ocorreu um erro inesperado durante o processamento.',
-  podeTentarDeNovo: true,
+  explanation: 'Ocorreu um erro inesperado durante o processamento.',
+  retryable: true,
 };
 
 export function renderEmail(event: VideoEvent, webBaseUrl: string): Email {
@@ -53,12 +53,12 @@ function failedEmail(event: FailedEvent, link: string): Email {
   const { originalFilename, errorCode, errorMessage } = event.payload;
   const known = Object.hasOwn(errorTexts, errorCode) ? errorTexts[errorCode] : undefined;
   const error = known ?? unknownError;
-  const nextStep = error.podeTentarDeNovo
+  const nextStep = error.retryable
     ? 'Você pode tentar de novo pela página do vídeo.'
     : 'Confira o arquivo e envie outro vídeo.';
   const paragraphs = [
     `Não conseguimos extrair os frames de ${originalFilename}.`,
-    error.explicacao,
+    error.explanation,
     ...(known ? [] : [`Detalhe: ${errorMessage}`]),
     nextStep,
   ];
